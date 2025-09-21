@@ -1,0 +1,72 @@
+"""
+SJF (Preemptive / SRTF)  
+Input lines: PID  Arrival  Burst
+"""
+
+def read_processes():
+    n = int(input("Enter number of processes: "))
+    print("Enter: PID  Arrival  Burst")
+    procs = []
+    for _ in range(n):
+        pid, at, bt = input().split()
+        procs.append({"pid": pid, "arrival": int(at), "burst": int(bt)})
+    return procs
+
+def sjf_preemptive(procs):
+    # Sort by arrival for convenience
+    procs = sorted(procs, key=lambda p: (p["arrival"], p["pid"]))
+    n = len(procs)
+
+    remaining = {p["pid"]: p["burst"] for p in procs}
+    completion = {}
+    first_start = {}   # first time process actually gets CPU (for response if needed)
+
+    time = 0
+    done = 0
+    if procs and time < procs[0]["arrival"]:
+        time = procs[0]["arrival"]  # idle jump
+
+    current = None
+    while done < n:
+        # Available processes at 'time'
+        available = [p for p in procs if p["arrival"] <= time and remaining[p["pid"]] > 0]
+        if not available:
+            # Jump to next arrival if CPU idle
+            future = [p["arrival"] for p in procs if remaining[p["pid"]] > 0]
+            if not future: break
+            time = min(future)
+            continue
+
+        # Choose smallest remaining time; tie-break by arrival then PID
+        p = min(available, key=lambda x: (remaining[x["pid"]], x["arrival"], x["pid"]))
+        if p["pid"] not in first_start:
+            first_start[p["pid"]] = time
+
+        # Run 1 time unit
+        remaining[p["pid"]] -= 1
+        time += 1
+        if remaining[p["pid"]] == 0:
+            completion[p["pid"]] = time
+            done += 1
+
+    # Metrics
+    metrics = {}
+    total_w = total_t = 0
+    for p in procs:
+        ct = completion[p["pid"]]
+        tat = ct - p["arrival"]
+        wt  = tat - p["burst"]
+        metrics[p["pid"]] = {"arrival": p["arrival"], "burst": p["burst"], "wait": wt, "tat": tat}
+        total_w += wt; total_t += tat
+
+    # Print
+    print("\nPID  Arr  Burst  Wait  TAT")
+    for p in procs:
+        m = metrics[p["pid"]]
+        print(f"{p['pid']:3}  {m['arrival']:3}  {m['burst']:5}  {m['wait']:4}  {m['tat']:3}")
+    print(f"\nAvg Waiting = {total_w/len(procs):.2f}")
+    print(f"Avg TAT     = {total_t/len(procs):.2f}")
+
+if __name__ == "__main__":
+    procs = read_processes()
+    sjf_preemptive(procs)
